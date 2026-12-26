@@ -63,6 +63,13 @@ details summary{cursor:pointer;color:var(--mute);font-weight:600;font-size:13.5p
 .ps-paper h4{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#7B7666;margin:20px 0 4px}.ps-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #E4DCCB}.ps-row span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .ps-net{display:flex;justify-content:space-between;align-items:baseline;margin-top:20px;padding:15px 18px;background:#4E6B3A;color:#FFFDF8;border-radius:6px}.ps-net span{font-size:12px;letter-spacing:.12em;text-transform:uppercase}.ps-net b{font-size:24px;font-variant-numeric:tabular-nums}.ps-foot{margin-top:14px;color:#7B7666;font-size:12.5px}
 .ps-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.ps-help{color:#EEE9DC;margin-top:10px;font-size:13px}
+/* Schedule source imports */
+.si-drop{border:1px dashed var(--matcha);border-radius:12px;padding:16px;margin:10px 0;background:var(--paper)}
+.si-drop.active,.si-drop:focus{outline:2px solid var(--matcha);outline-offset:2px}
+.si-preview{width:100%;max-height:260px;object-fit:contain;object-position:left;border-radius:8px;border:1px solid var(--line);margin:8px 0}
+.si-table input:not([type=checkbox]),.si-table select{min-width:105px;padding:6px;font-size:12px;margin:0}
+.si-table select{min-width:145px}.si-table .si-original{white-space:normal;min-width:150px;max-width:210px;font-size:12px}.si-table .why{font-size:11.5px}
+.si-check{margin-top:12px}.si-check label{font-size:13px;font-weight:600}
 [hidden]{display:none!important}
 </style></head><body><div class="app">
 <div class="brand"><div class="logo" role="img" aria-label="Kurogi"></div><h1>Absen admin</h1><div class="who"><div class="lang" role="group" aria-label="Language / Bahasa"><button data-alang="en">EN</button><button data-alang="id">ID</button></div><span id="whoi" hidden><span id="whon" class="notr"></span> <button class="btn s" id="out">Sign out</button></span></div></div>
@@ -90,6 +97,7 @@ async function api(p,o={}){
 }
 const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
 const WHY={outside_office:'Outside the restaurant area',low_accuracy:'Low GPS accuracy',impossible_travel:'Impossible travel',no_location:'Location blocked',no_selfie:'No selfie',no_shift_today:'No shift scheduled',no_clock_out:'Missed clock-out',auto_clock_out:'Auto clock-out',early_clock_out:'Clocked out early',same_photo:'Same photo sent before',similar_photo:'Looks the same as an earlier selfie',similar_other:"Looks the same as another person's selfie today",no_qr:'QR code not scanned (beta)'};
+const shiftLabel=c=>String(c||'').replace(/^@time:/,'').replace(/\+/g,' + ');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rpf=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
 const fmt=d=>new Date(d+'T00:00:00').toLocaleDateString(ALOC(),{weekday:'short',day:'numeric',month:'short'});
@@ -174,9 +182,9 @@ const SWS={waiting:['warn','Waiting for colleague'],accepted:['warn','Needs your
 const tv=(s,v)=>Object.entries(v).reduce((a,[k,x])=>a.split('{'+k+'}').join(x),atr(s));
 function swapDesc(s){
   const a=`<b>${esc(s.aN)}</b>`,b=`<b>${esc(s.bN)}</b>`;
-  if(s.kind==='give')return tv('{a} gives {c} on {d} to {b}',{a,b,c:esc(s.cA),d:fmt(s.dA)});
-  if(s.kind==='same')return tv('{d}: {a} ({x}) and {b} ({y}) exchange shifts',{d:fmt(s.dA),a,b,x:esc(s.cA),y:esc(s.cB)});
-  return tv("{a} gives {x} on {d} to {b}, and takes {n}'s {y} on {e}",{a,b,n:esc(s.bN),x:esc(s.cA),y:esc(s.cB),d:fmt(s.dA),e:fmt(s.dB)});
+  if(s.kind==='give')return tv('{a} gives {c} on {d} to {b}',{a,b,c:esc(shiftLabel(s.cA)),d:fmt(s.dA)});
+  if(s.kind==='same')return tv('{d}: {a} ({x}) and {b} ({y}) exchange shifts',{d:fmt(s.dA),a,b,x:esc(shiftLabel(s.cA)),y:esc(shiftLabel(s.cB))});
+  return tv("{a} gives {x} on {d} to {b}, and takes {n}'s {y} on {e}",{a,b,n:esc(s.bN),x:esc(shiftLabel(s.cA)),y:esc(shiftLabel(s.cB)),d:fmt(s.dA),e:fmt(s.dB)});
 }
 const swapDays=s=>s.dB&&s.dB!==s.dA?`${fmt(s.dA)} & ${fmt(s.dB)}`:fmt(s.dA);
 async function rev(){
@@ -222,7 +230,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-photos]');
 // ---------- Today ----------
 async function day(d){
   const{j}=await api('/api/admin/attendance'+(d?'?date='+d:''));
-  $('#v').innerHTML=`<div class="card"><h2>Attendance</h2><input type="date" id="dd" value="${j.date}" style="width:auto"><div class="scroll"><table><tr><th></th><th>Name</th><th>Place</th><th>Shift</th><th>In</th><th>Out</th><th>Worked</th><th>After shift end</th><th>Late</th><th>Status</th></tr>${j.rows.map(r=>`<tr><td>${r.ph?`<img class="s" style="width:64px" src="${r.ph}" alt="">`:''}</td><td>${esc(r.name)}</td><td>${esc(r.place||'-')}</td><td>${esc(r.code||'-')}</td><td>${r.in||'-'}</td><td>${r.out||'-'}${r.auto?' (auto)':''}${r.early?` <span class="chip warn">${r.early} min early</span>`:''}${r.in?` <button class="btn s" data-eo="${r.id}">Set</button>`:''}</td><td>${r.worked?`${Math.floor(r.worked/60)}h ${String(r.worked%60).padStart(2,'0')}m${r.worked>j.maxHours*60?` <span class="chip warn" title="Only ${j.maxHours} h a day are paid. Add overtime if you approve the extra time.">over ${j.maxHours} h</span>`:''}`:'-'}</td><td>${r.over?'+'+r.over+' min':'-'}</td><td>${r.late?r.late+' min':'-'}</td><td>${r.in&&!r.out&&j.date<j.today?'<span class="chip bad">no clock-out</span>':r.status==='ok'||r.status==='approved'?`<span class="chip ok">${r.status}</span>`:r.status?`<span class="chip warn">${r.status}</span>`:(r.code&&r.code!=='OFF'?'<span class="chip">not yet</span>':'')}</td></tr>`).join('')}</table></div></div>`;
+  $('#v').innerHTML=`<div class="card"><h2>Attendance</h2><input type="date" id="dd" value="${j.date}" style="width:auto"><div class="scroll"><table><tr><th></th><th>Name</th><th>Place</th><th>Shift</th><th>In</th><th>Out</th><th>Worked</th><th>After shift end</th><th>Late</th><th>Status</th></tr>${j.rows.map(r=>`<tr><td>${r.ph?`<img class="s" style="width:64px" src="${r.ph}" alt="">`:''}</td><td>${esc(r.name)}</td><td>${esc(r.place||'-')}</td><td>${esc(shiftLabel(r.code)||'-')}</td><td>${r.in||'-'}</td><td>${r.out||'-'}${r.auto?' (auto)':''}${r.early?` <span class="chip warn">${r.early} min early</span>`:''}${r.in?` <button class="btn s" data-eo="${r.id}">Set</button>`:''}</td><td>${r.worked?`${Math.floor(r.worked/60)}h ${String(r.worked%60).padStart(2,'0')}m${r.worked>j.maxHours*60?` <span class="chip warn" title="Only ${j.maxHours} h a day are paid. Add overtime if you approve the extra time.">over ${j.maxHours} h</span>`:''}`:'-'}</td><td>${r.over?'+'+r.over+' min':'-'}</td><td>${r.late?r.late+' min':'-'}</td><td>${r.in&&!r.out&&j.date<j.today?'<span class="chip bad">no clock-out</span>':r.status==='ok'||r.status==='approved'?`<span class="chip ok">${r.status}</span>`:r.status?`<span class="chip warn">${r.status}</span>`:(r.code&&r.code!=='OFF'?'<span class="chip">not yet</span>':'')}</td></tr>`).join('')}</table></div></div>`;
   $('#dd').onchange=()=>day($('#dd').value);
   document.querySelectorAll('[data-eo]').forEach(b=>b.onclick=async()=>{const v=prompt('Clock-out time (24-hour, for example 16:00)');if(!v)return;const r=await post('/api/admin/attendance',{date:j.date,id:b.dataset.eo,out:v.trim()});if(!r.ok){alert(r.j.error);return}day(j.date)});
 }
@@ -231,8 +239,10 @@ async function day(d){
 function iso(v){if(typeof v==='number')return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10);v=String(v).trim();let m=v.match(/^\d{4}-\d{2}-\d{2}/);if(m)return m[0];m=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:null}
 let rows=[];
 async function sch(){
-  $('#v').innerHTML=`<div class="card"><h2>Import weekly schedule</h2><div class="sub">Excel (.xlsx) or CSV. Column A = Name, B = PIN (leave a PIN cell empty to keep that person's current PIN). Optional columns: "Phone" (WhatsApp number), "Login name" (what the person types to sign in), "Location" (a restaurant name from Setup, several names separated by a comma, or ALL). Then one column per date with a shift code (OFF for days off). For a double shift write both codes with a +, for example M + Md. See schedule-template.csv.</div><input type="file" id="f" accept=".xlsx,.xls,.csv"><div id="pv"></div></div><div class="card" id="lvc"></div>`;
+  $('#v').innerHTML=`<div class="card"><h2>Import weekly schedule</h2><div class="sub">Excel (.xlsx) or CSV. Column A = Name, B = PIN (leave a PIN cell empty to keep that person's current PIN). Optional columns: "Phone" (WhatsApp number), "Login name" (what the person types to sign in), "Location" (a restaurant name from Setup, several names separated by a comma, or ALL). Then one column per date with a shift code (OFF for days off). For a double shift write both codes with a +, for example M + Md. See schedule-template.csv.</div><input type="file" id="f" accept=".xlsx,.xls,.csv"><div id="pv"></div></div><div class="card" id="schedule-intake"><div class="sub">Loading…</div></div><div class="card" id="lvc"></div>`;
   loadLeave();
+  const intake=$('#schedule-intake');
+  import('/schedule-import.js').then(m=>{if(intake.isConnected)return m.mountScheduleImport(intake,{api,post,esc})}).catch(e=>{if(intake.isConnected)intake.innerHTML=msgErr(e.message)});
   $('#f').onchange=async e=>{
     const f=e.target.files[0];if(!f)return;
     const cfg=(await api('/api/admin/config')).j,shifts=cfg.shifts||{},offs=cfg.offices||[];

@@ -1,3 +1,4 @@
+import { customShift } from '../public/schedule-core.js';
 export const TZ = 7; // WIB = UTC+7. Use 8 for WITA, 9 for WIT.
 export const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
 export async function rp(env, cmds) {
@@ -199,8 +200,11 @@ export const undoUntil = r => (r && r.out && r.outBy === 'self' && Date.now() - 
 // Paid hours = the shifts' own hours added up (breaks between them are not paid), still capped per day.
 export const splitCode = c => String(c || '').split('+').map(x => x.trim()).filter(Boolean);
 export function shiftOf(shifts, code) {
-  if (!code || code === 'OFF' || !shifts) return null;
-  if (shifts[code]) return { ...shifts[code], hours: shiftHours(shifts[code]), parts: [code] };
+  if (!code || code === 'OFF') return null;
+  // Preserve existing named codes; imported snapshots use a reserved, validated format.
+  if (shifts && Object.hasOwn(shifts, code)) return { ...shifts[code], hours: shiftHours(shifts[code]), parts: [code] };
+  if (typeof code === 'string' && code.startsWith('@time:')) return customShift(code);
+  if (!shifts) return null;
   const parts = splitCode(code);
   if (parts.length < 2 || parts.some(p => !shifts[p])) return null;
   // Put the parts in the order that gives the shortest day (so "E + Md" works across midnight too).
