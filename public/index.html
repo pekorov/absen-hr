@@ -179,7 +179,7 @@ function applyLang(){
   document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===LANG));
 }
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{LANG=b.dataset.lang;try{L.setItem('lang',LANG)}catch(e){}applyLang();if(!$('#main').hidden)load();});
-const showCode=c=>String(c||'').replace(/\+/g,' + ');
+const showCode=c=>String(c||'').replace(/^@time:/,'').replace(/\+/g,' + ');
 const cap=s=>String(s||'').replace(/(^|\s)\S/g,c=>c.toUpperCase());
 const slug=n=>n.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // Signed out after 5 hours without using the page (checked on this phone).
@@ -250,7 +250,7 @@ const ST=s=>t(SST[s][1]);
 const SST={waiting:['warn','Waiting for colleague'],accepted:['warn','Waiting for manager'],approved:['ok','Approved'],declined:['bad','Declined'],rejected:['bad','Rejected by manager'],cancelled:['','Cancelled'],expired:['','Expired']};
 function swapText(s){
   const you=s.mine,other=cap(you?s.bL:s.aL);
-  const o=esc(other),cA=esc(s.cA),cB=esc(s.cB);
+  const o=esc(other),cA=esc(showCode(s.cA)),cB=esc(showCode(s.cB));
   if(s.kind==='give')return you?t('You give your {c} shift on {d} to {o}',{c:cA,d:fmt(s.dA),o}):t('{o} gives you their {c} shift on {d}',{o,c:cA,d:fmt(s.dA)});
   if(s.kind==='same')return t("{d}: you take {o}'s {x}, they take your {y}",{d:fmt(s.dA),o,x:you?cB:cA,y:you?cA:cB});
   return you?t('You give {a} on {d} to {o} and take their {b} on {e}',{a:cA,d:fmt(s.dA),o,b:cB,e:fmt(s.dB)}):t("You take {o}'s {a} on {d} and give them your {b} on {e}",{o,a:cA,d:fmt(s.dA),b:cB,e:fmt(s.dB)});
@@ -283,9 +283,9 @@ function swapOptions(){
   const dA=$('#sd').value,c=$('#sw').value,o=$('#so2');o.innerHTML='';$('#sws').disabled=true;
   if(!dA||!c||!sw.other)return;
   const mine=Object.fromEntries(sw.days.map(d=>[d.date,d])),theirs=Object.fromEntries(sw.other.map(d=>[d.date,d.code])),myCode=mine[dA].code,off=x=>!x||x==='OFF',opts=[];
-  if(off(theirs[dA]))opts.push([`give|`,t('I give my {c} shift to them (they are off that day)',{c:myCode})]);
-  else if(theirs[dA]!==myCode)opts.push([`same|${dA}`,t('Same day: I take their {a}, they take my {b}',{a:theirs[dA],b:myCode})]);
-  if(off(theirs[dA]))sw.other.forEach(d=>{if(d.date!==dA&&d.date>ymd(new Date())&&!off(d.code)&&mine[d.date]&&off(mine[d.date].code)&&!mine[d.date].leave)opts.push([`trade|${d.date}`,t('I also take their {c} on {d}',{c:d.code,d:fmt(d.date)})])});
+  if(off(theirs[dA]))opts.push([`give|`,t('I give my {c} shift to them (they are off that day)',{c:showCode(myCode)})]);
+  else if(theirs[dA]!==myCode)opts.push([`same|${dA}`,t('Same day: I take their {a}, they take my {b}',{a:showCode(theirs[dA]),b:showCode(myCode)})]);
+  if(off(theirs[dA]))sw.other.forEach(d=>{if(d.date!==dA&&d.date>ymd(new Date())&&!off(d.code)&&mine[d.date]&&off(mine[d.date].code)&&!mine[d.date].leave)opts.push([`trade|${d.date}`,t('I also take their {c} on {d}',{c:showCode(d.code),d:fmt(d.date)})])});
   o.innerHTML=opts.length?opts.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join(''):`<option value="">${t('No swap possible with this person on that day')}</option>`;
   $('#sws').disabled=!opts.length;
 }
@@ -397,7 +397,7 @@ async function doClock(photo,c,early=false){
   const j=await r.json();
   if(r.status===409&&j.early){
     say('');
-    const yes=await ask(t('Your shift is not over yet'),t('Your {c} shift ends at {e}, {l} from now. Do you really want to clock out now?',{c:j.code,e:j.end,l:left(j.left)}),t('No, keep working'),t('Yes, clock out'));
+    const yes=await ask(t('Your shift is not over yet'),t('Your {c} shift ends at {e}, {l} from now. Do you really want to clock out now?',{c:showCode(j.code),e:j.end,l:left(j.left)}),t('No, keep working'),t('Yes, clock out'));
     if(yes)return doClock(photo,c,true);
     say(t('Not clocked out. You are still clocked in.'),'ok');$('#go').disabled=false;return;
   }

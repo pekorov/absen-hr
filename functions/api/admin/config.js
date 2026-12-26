@@ -22,6 +22,8 @@ export async function onRequestPost({ request, env }) {
     for (const s of b.shifts) {
       const code = String(s.code).trim().replace(/\s+/g, ' ');
       if (!code || code.toUpperCase() === 'OFF') continue;
+      // Existing names are never rewritten; this prefix is reserved for daily snapshots.
+      if (code.toLowerCase().startsWith('@time:') && !Object.hasOwn((await jget(env, 'shifts')) || {}, code)) return json({ error: 'Shift codes starting with @time: are reserved for imported daily shifts.' }, 400);
       if (!/^\d{1,2}:\d{2}$/.test(s.start) || !/^\d{1,2}:\d{2}$/.test(s.end)) return json({ error: `Shift ${code}: times must look like 07:00` }, 400);
       if (seen.has(code.toLowerCase())) return json({ error: `Shift code "${code}" appears twice (capital letters do not make a different code).` }, 400);
       seen.add(code.toLowerCase());

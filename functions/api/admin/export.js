@@ -1,3 +1,4 @@
+import { readableCode } from '../../../public/schedule-core.js';
 import { json, rp, today, gate } from '../../_lib.js';
 import { validMonth, monthDays, allEmployees } from '../../_payroll.js';
 
@@ -12,7 +13,7 @@ export async function onRequestGet({ request, env }) {
   emps.forEach((e, k) => days.forEach((d, i) => {
     const code = res[k][i], a = res[k][n + i] ? JSON.parse(res[k][n + i]) : null, lv = !!res[k][2 * n + i];
     if (!code && !a && !lv) return;
-    rows.push({ date: d, name: e.name, shift: code || '', in: a?.in || '', out: a?.out || '', outBy: a?.outBy || '', late: a?.late || 0, place: a?.place || '', status: lv ? 'annual leave' : a ? a.status : code && code !== 'OFF' ? (d < t ? 'absent' : 'scheduled') : '', flags: (a?.fl || []).join(' ') });
+    rows.push({ date: d, name: e.name, shift: code?.startsWith('@time:') ? readableCode(code) : code || '', in: a?.in || '', out: a?.out || '', outBy: a?.outBy || '', late: a?.late || 0, place: a?.place || '', status: lv ? 'annual leave' : a ? a.status : code && code !== 'OFF' ? (d < t ? 'absent' : 'scheduled') : '', flags: (a?.fl || []).join(' ') });
   }));
   return json({ month: ym, rows });
 }
